@@ -1,0 +1,48 @@
+{
+  "$schema": "https://hub.radicaldevs.tech/schema/v2/hub.schema.json",
+  "schemaVersion": 2,
+  "slug": "pardakht-lab",
+  "version": "1.0.0",
+  "kind": "mcp",
+  "platforms": ["desktop"],
+  "title": {
+    "en": "Pardakht Lab",
+    "fa": "آزمایشگاه پرداخت"
+  },
+  "summary": {
+    "en": "A local test gateway that checks your payment code: paid means really paid, rejected means really rejected.",
+    "fa": "درگاه آزمایشی محلی که کد پرداخت شما را می‌سنجد: تأیید یعنی واقعاً پرداخت شده، رد یعنی واقعاً نشده."
+  },
+  "category": "commerce-checkout",
+  "tags": ["mcp", "payment", "testing", "gateway", "iran"],
+  "pricing": { "model": "free" },
+  "license": "MIT",
+  "agents": ["claude-code"],
+  "mcp": {
+    "transport": "stdio",
+    "command": "node",
+    "args": ["server.mjs"],
+    "env": [
+      {
+        "name": "PARDAKHT_LAB_ALLOW_COMMANDS",
+        "description": "Set to 1 to let pardakht-lab.json run commands instead of HTTP requests. Off by default.",
+        "required": false,
+        "secret": false
+      }
+    ],
+    "tools": [
+      { "name": "config_help", "description": "Explain the config file and the gateway profile" },
+      { "name": "start_gateway", "description": "Start the local test gateway" },
+      { "name": "check_setup", "description": "Prove the lab is connected with one paid and one cancelled payment" },
+      { "name": "list_scenarios", "description": "List the scenarios" },
+      { "name": "run_scenarios", "description": "Run scenarios and report wrong verdicts" },
+      { "name": "get_report", "description": "Get the report, or the trace of one scenario" },
+      { "name": "inspect_requests", "description": "Show what the app sent to the gateway" },
+      { "name": "stop_gateway", "description": "Stop the test gateway" }
+    ]
+  },
+  "variants": [
+    { "id": "main", "label": "MCP Server", "adapter": "agent-package@1", "mode": "media" }
+  ],
+  "media": { "screenshots": ["media/screenshot.png"] }
+}
