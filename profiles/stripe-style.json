@@ -1,0 +1,168 @@
+{
+  "name": "stripe-style",
+  "title": "Stripe Checkout (signed webhooks; one line item with price_data)",
+  "checked": {
+    "date": "2026-12-23",
+    "against": "docs.stripe.com (webhook signatures, Checkout fulfillment, Session object)",
+    "confirmed": [
+      "request.success",
+      "verify.success",
+      "verify.notPaid",
+      "webhook.signature"
+    ],
+    "unconfirmed": [
+      "verify.notFound",
+      "webhook.body for a failed payment"
+    ]
+  },
+  "amountUnit": "minor",
+  "amountFixed": true,
+  "request": {
+    "method": "POST",
+    "path": "/v1/checkout/sessions",
+    "fields": {
+      "amount": "line_items.0.price_data.unit_amount",
+      "callbackUrl": "success_url",
+      "cancelUrl": "cancel_url",
+      "orderId": "client_reference_id"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "id": "{{paymentId}}",
+        "object": "checkout.session",
+        "mode": "payment",
+        "amount_total": "{{paidAmount}}",
+        "amount_subtotal": "{{paidAmount}}",
+        "currency": "usd",
+        "client_reference_id": "{{orderId}}",
+        "metadata": {},
+        "payment_intent": "pi_{{refId}}",
+        "status": "{{status}}",
+        "payment_status": "{{payment_status}}",
+        "url": "{{payUrl}}"
+      }
+    }
+  },
+  "payPath": "/pay/{{paymentId}}",
+  "callback": {
+    "method": "GET",
+    "params": {},
+    "replace": {
+      "{CHECKOUT_SESSION_ID}": "{{paymentId}}"
+    }
+  },
+  "verify": {
+    "method": "GET",
+    "path": "/v1/checkout/sessions/{{paymentId}}",
+    "fields": {},
+    "success": {
+      "status": 200,
+      "body": {
+        "id": "{{paymentId}}",
+        "object": "checkout.session",
+        "mode": "payment",
+        "amount_total": "{{paidAmount}}",
+        "amount_subtotal": "{{paidAmount}}",
+        "currency": "usd",
+        "client_reference_id": "{{orderId}}",
+        "metadata": {},
+        "payment_intent": "pi_{{refId}}",
+        "status": "{{status}}",
+        "payment_status": "{{payment_status}}",
+        "url": "{{payUrl}}"
+      }
+    },
+    "alreadyVerified": null,
+    "notPaid": {
+      "status": 200,
+      "body": {
+        "id": "{{paymentId}}",
+        "object": "checkout.session",
+        "mode": "payment",
+        "amount_total": "{{paidAmount}}",
+        "amount_subtotal": "{{paidAmount}}",
+        "currency": "usd",
+        "client_reference_id": "{{orderId}}",
+        "metadata": {},
+        "payment_intent": "pi_{{refId}}",
+        "status": "{{status}}",
+        "payment_status": "{{payment_status}}",
+        "url": "{{payUrl}}"
+      }
+    },
+    "notFound": {
+      "status": 404,
+      "body": {
+        "error": {
+          "type": "invalid_request_error",
+          "code": "resource_missing",
+          "message": "No such checkout.session"
+        }
+      }
+    },
+    "temporaryError": {
+      "status": 429,
+      "body": {
+        "error": {
+          "type": "invalid_request_error",
+          "code": "rate_limit",
+          "message": "Too many requests"
+        }
+      }
+    }
+  },
+  "words": {
+    "status": {
+      "paid": "complete",
+      "processing": "complete",
+      "failed": "complete",
+      "expired": "expired",
+      "default": "open"
+    },
+    "payment_status": {
+      "paid": "paid",
+      "default": "unpaid"
+    },
+    "event": {
+      "paid": "checkout.session.completed",
+      "processing": "checkout.session.completed",
+      "paid_later": "checkout.session.async_payment_succeeded",
+      "failed": "checkout.session.async_payment_failed",
+      "expired": "checkout.session.expired"
+    }
+  },
+  "webhook": {
+    "signature": {
+      "header": "stripe-signature",
+      "algorithm": "sha256",
+      "encoding": "hex",
+      "signed": "{{timestamp}}.{{body}}",
+      "value": "t={{timestamp}},v1={{signature}}"
+    },
+    "body": {
+      "id": "{{eventId}}",
+      "object": "event",
+      "created": "{{now}}",
+      "livemode": false,
+      "type": "{{event}}",
+      "data": {
+        "object": {
+          "id": "{{paymentId}}",
+          "object": "checkout.session",
+          "mode": "payment",
+          "amount_total": "{{paidAmount}}",
+          "amount_subtotal": "{{paidAmount}}",
+          "currency": "usd",
+          "client_reference_id": "{{orderId}}",
+          "metadata": {},
+          "payment_intent": "pi_{{refId}}",
+          "status": "{{status}}",
+          "payment_status": "{{payment_status}}",
+          "url": "{{payUrl}}"
+        }
+      }
+    }
+  },
+  "inquiry": null
+}

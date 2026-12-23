@@ -5,12 +5,12 @@ import readline from 'node:readline';
 import { EXAMPLE_CONFIG, GENERIC_PROFILE, bundledProfiles, loadConfig } from './lib/config.mjs';
 import { Lab } from './lib/runner.mjs';
 import { renderReport, summarize } from './lib/report.mjs';
-import { AXES, buildScenarios, selectScenarios } from './lib/scenarios.mjs';
+import { AXES, EXTRA_AXES, buildScenarios, selectScenarios } from './lib/scenarios.mjs';
 import { sleep } from './lib/util.mjs';
 
 const { version } = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
-const { list, excluded } = buildScenarios();
+const scenarios = () => lab?.scenarios ?? buildScenarios(GENERIC_PROFILE);
 let lab = null;
 
 const json = (value) => JSON.stringify(value, null, 2);
@@ -18,7 +18,7 @@ const needLab = () => {
   if (!lab) throw new Error('The gateway is not running. Call start_gateway first.');
   return lab;
 };
-const report = (lang) => renderReport(summarize(needLab()), { lang, excluded, possible: list.length });
+const report = (lang) => renderReport(summarize(needLab()), { lang, excluded: scenarios().excluded, possible: scenarios().list.length });
 const LANG = { type: 'string', enum: ['fa', 'en'], description: 'Report language (default en). Use fa when the user writes Persian.' };
 const SELECT = {
   level: { type: 'string', enum: ['full', 'quick'], description: 'full (default): every possible scenario. quick: one thing going wrong at a time.' },
@@ -36,16 +36,20 @@ ${json(EXAMPLE_CONFIG)}
 
 - createOrder: starts ONE new unpaid order through the app's real payment code. Use "json" or "form", and "headers" for a login cookie. {{n}} is a new number each time.
   orderId says where the id is: {"path": "a.b"} for JSON or {"match": "regex(group)"} for text and redirects. Leave it out if the app sends the order id to the gateway.
-  amount + amountUnit ("toman" or "rial") are the order's price; they enable the Toman/Rial check.
+  amount + amountUnit are the order's price; they enable the check for a wrong unit. Units: "toman" or "rial", and "major" or "minor" for currencies such as dollars and cents.
 - readStatus: read-only. "path" or "match" finds the value; paid/rejected/pending list the app's own values for each state.
   appliedCount (optional) returns how many times the payment took effect. Without it, double application is not checked.
 - reconcile (optional): runs the app's job that re-checks open payments. Include {{orderId}} so scenarios can run in parallel.
 - Any hook may use {"command": ["python", "manage.py", "..."]} instead of a URL. Commands only run when the user has set PARDAKHT_LAB_ALLOW_COMMANDS=1.
 - settleMs: wait before reading the status, for apps that confirm in the background. slowMs: delay of a slow gateway. parallel: scenarios at once (default 4).
-- gateway.profile: "generic", a gateway that ships with the lab (${bundledProfiles().join(', ')}), a path to a JSON file in the project, or an object with only the parts that differ from the built-in gateway:
+- gateway.profile: "generic", a gateway that ships with the lab (${bundledProfiles().join(', ')}), a path to a JSON file in the project, or an object. A profile only needs the parts that differ from the built-in gateway below, or from another one named in "extends".
+- gateway.webhookUrl: the app's webhook address, for gateways with signed webhooks (stripe-style). gateway.webhookSecret must equal the app's signing secret (default whsec_pardakht_lab).
+
+The built-in gateway:
 
 ${json(GENERIC_PROFILE)}
 
+For a gateway that isn't listed, read its documentation and write a profile. Besides the parts above, a profile may have: settle and reverse (steps after verify), extra (fixed answers, such as a login token), soap (path, namespace, operations), webhook (signature and body), words (the gateway's names for the lab's states), callback.failedParams, idFormat "number", amountFixed, autoReverse, and verify.fields.reference for a receipt number that only the callback carries. The bundled files in ${bundledProfiles.folder} are examples of each.
 In a profile, {{paymentId}} may also be part of a path. callback.method can be "POST"; it sends a form, or JSON with "format": "json". If verify.fields has no "amount", the gateway does not compare amounts and the app must.
 
 The app's gateway address must point to the URL start_gateway returns. If it is hard-coded, show the user the line; this tool never edits code.
@@ -81,9 +85,10 @@ Use a test database: the run creates several hundred orders. All URLs must be on
     description: 'List scenario ids and what each part of an id means. Ids read payment/callback/id/amount/verify.',
     input: { level: SELECT.level, filter: SELECT.filter },
     run: (args) => {
+      const { list } = scenarios();
       const chosen = selectScenarios(list, args);
       const shown = chosen.slice(0, 200).map((s) => s.id);
-      return `${chosen.length} of ${list.length} scenarios.\nAxes: ${json(AXES)}\n${shown.join('\n')}${chosen.length > shown.length ? `\n… and ${chosen.length - shown.length} more; narrow with filter` : ''}`;
+      return `${chosen.length} of ${list.length} scenarios.\nAxes: ${json({ ...AXES, ...EXTRA_AXES })}\n${shown.join('\n')}${chosen.length > shown.length ? `\n… and ${chosen.length - shown.length} more; narrow with filter` : ''}`;
     },
   },
   run_scenarios: {
@@ -91,7 +96,7 @@ Use a test database: the run creates several hundred orders. All URLs must be on
     input: { ...SELECT, wait_seconds: { type: 'integer', minimum: 0, maximum: 300, description: 'How long to wait before returning (default 45)' }, lang: LANG },
     run: async ({ wait_seconds: wait = 45, lang, ...selection }) => {
       if (!needLab().setup?.ok) throw new Error('Call check_setup first; it has not passed yet.');
-      const chosen = selectScenarios(list, selection);
+      const chosen = selectScenarios(scenarios().list, selection);
       if (!chosen.length) throw new Error('No scenario matches');
       const job = lab.start(chosen);
       await Promise.race([job.done, sleep(wait * 1000)]);

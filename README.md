@@ -1,40 +1,139 @@
-# Pardakht Lab
+<div align="center" dir="rtl">
 
-[فارسی](README.fa.md)
+![آزمایشگاه پرداخت](docs/banner.svg)
 
-Pardakht Lab is an MCP server that tests payment code. When your app says an order is paid, the money must have been paid. When it says rejected, it must not have been.
+# 🕹️ آزمایشگاه پرداخت
 
-It starts a fake payment gateway on your machine. Your app talks to it like a normal gateway, and the lab makes payments succeed, fail, expire or stall halfway. It also forges callbacks, repeats them, and cuts the connection during verify. Then it reads the order status from your app and compares it with what the gateway knows.
+**پول واقعاً رسید؟ یا فقط سایتت فکر می‌کند رسید؟**
 
-You need Node.js 20 or newer. There are no packages to install, and you don't need a merchant account or an API key.
+[🎮 شروع بازی](#start) · [🏦 درگاه‌ها](#gateways) · [🤝 مشارکت](CONTRIBUTING.md) · [English](README.en.md)
 
-![A report listing critical and medium findings for a checkout with a planted bug](hub/media/screenshot.png)
+</div>
 
-## Works with any stack
+<div dir="rtl">
 
-The lab only sees HTTP, so your app can be written in Django, Laravel, Express, Go, .NET or anything else. It needs three things from your app:
+## 🍕 قصه از کجا شروع شد؟
 
-- a gateway address you can change
-- a way to start a test order (a URL or a command)
-- a way to read that order's status (a URL or a command)
+فرض کن آنلاین پیتزا می‌فروشی. مشتری پول می‌دهد، بانک پول را برمی‌دارد و درست همان لحظه اینترنت قطع می‌شود. سایتت می‌نویسد «پرداخت ناموفق». مشتری نه پیتزا دارد نه پول، و حسابی عصبانی است. 😤
 
-If your project doesn't have the last two, add small test-only routes for them and keep those out of production.
+برعکسش هم هست: یک آدم زرنگ آدرس «پرداخت موفق» را خودش در مرورگر می‌زند و پیتزای مجانی می‌گیرد. 🍕💨
 
-The gateway side is JSON over HTTP. Your app can send its requests as JSON or as a form, and callbacks can be GET, a form POST or a JSON POST. SOAP gateways and signed webhooks are not supported yet.
+**آزمایشگاه پرداخت این اتفاق‌ها را قبل از مشتری‌هایت سر سایتت می‌آورد** تا بفهمی کجا گول می‌خورد.
 
-## Setup
+![](docs/line.svg)
 
-Run this in the project you want to test:
+## 👾 هیولاهای این بازی
+
+| | هیولا | چه بلایی سرت می‌آورد؟ |
+| :---: | --- | --- |
+| ![](docs/ghost.svg) | **روح رسید تقلبی** | می‌گوید «پول دادم» ولی نداده |
+| ![](docs/plug.svg) | **سیم‌خور** | درست وسط پرداخت، اینترنت را قطع می‌کند |
+| ![](docs/twins.svg) | **سکهٔ دوقلو** | کاری می‌کند یک پرداخت دو بار حساب شود |
+| ![](docs/bug.svg) | **باگ صفرخور** | تومان و ریال را قاطی می‌کند، یا کمتر از قیمت پول می‌دهد |
+
+این‌ها فقط سردسته‌ها هستند. در حالت معمولی **۵۹۰ مرحله** داریم و هر مرحله یک جور خراب‌کاری است.
+
+![](docs/line.svg)
+
+## 🧪 چطور کار می‌کند؟
+
+1. 🏪 یک **بانک الکی** روی کامپیوتر خودت باز می‌شود. پول واقعی جابه‌جا نمی‌شود.
+2. 🛒 سایتت فکر می‌کند این بانک واقعی است و با آن خرید و فروش می‌کند.
+3. 👾 هیولاها یکی‌یکی حمله می‌کنند.
+4. 🔍 بعد از هر حمله، حرف سایتت با حقیقت مقایسه می‌شود. بانک الکی دقیقاً می‌داند چه کسی پول داده.
+5. 📋 آخرش یک گزارش می‌گیری: چه چیزی خراب است، چقدر خطرناک است و چطور درست می‌شود.
+
+گزارش یک فروشگاه باگ‌دار این شکلی است:
+
+| خطر | چه پیدا شد؟ |
+| --- | --- |
+| 🔴 بحرانی | سفارش پرداخت‌نشده تأیید شد |
+| 🔴 بحرانی | سفارش با مبلغ کمتر از قیمت تأیید شد |
+| 🔴 بحرانی | سفارش پرداخت‌شده برای همیشه رد شد |
+| 🟡 متوسط | خرابی درگاه در شروع پرداخت، برنامه را از کار می‌اندازد |
+
+> ![](docs/shield.svg)
+>
+> **خیالت راحت:** به کدت دست نمی‌زند، فقط گزارش می‌دهد. فقط با همین کامپیوتر حرف می‌زند و نه حساب بانکی می‌خواهد، نه رمز درگاه.
+
+![](docs/line.svg)
+
+<a id="start"></a>
+
+## 🎮 شروع بازی
+
+از اینجا به بعد کمی فنی می‌شود. اگر برنامه‌نویس نیستی، این صفحه را برای برنامه‌نویس سایتت بفرست.
+
+**۱.** [Node.js](https://nodejs.org) نسخهٔ ۲۰ یا بالاتر را نصب کن.
+
+**۲.** در پوشهٔ پروژه‌ات این را بزن:
+
+<div dir="ltr">
 
 ```bash
 claude mcp add pardakht-lab -- npx -y github:iamjalipo/pardakht-lab
 ```
 
-On Windows, if the server doesn't start, put `cmd /c` before `npx`. You can also clone [the repository](https://github.com/iamjalipo/pardakht-lab) and use `node /path/to/pardakht-lab/server.mjs` as the command.
+</div>
 
-Any other MCP client can start the same command over stdio. If the client doesn't start it inside your project, set `PARDAKHT_LAB_DIR` to the project folder.
+**۳.** به Claude بگو:
 
-Ask your agent to "test my payment code with Pardakht Lab". It writes a `pardakht-lab.json` that says how to create a test order and read its status:
+> کد پرداختم را با آزمایشگاه پرداخت تست کن
+
+بقیه‌اش را خودش پیش می‌برد و هر جا لازم باشد از تو می‌پرسد. ✨
+
+⚠️ حتماً با **دیتابیس آزمایشی** بازی کن. هر دور چندصد سفارش الکی می‌سازد.
+
+<details>
+<summary>🪟 در ویندوز بالا نیامد؟ یا Claude نداری؟</summary>
+
+- در ویندوز اگر سرور بالا نیامد، قبل از `npx` بنویس `cmd /c`.
+- هر برنامهٔ دیگری که MCP را می‌فهمد هم می‌تواند همین دستور را با stdio اجرا کند.
+- اگر آن برنامه سرور را داخل پروژه‌ات اجرا نمی‌کند، `PARDAKHT_LAB_DIR` را روی پوشهٔ پروژه بگذار.
+
+</details>
+
+![](docs/line.svg)
+
+## 🧩 با سایت من جور است؟
+
+فرقی ندارد سایتت با چه زبانی نوشته شده: Django، Laravel، Node، Go، ‎.NET یا هر چیز دیگر. فقط سه چیز لازم دارد:
+
+- 🔀 آدرس درگاه را بشود عوض کرد (پیش‌فرض آزمایشگاه `http://127.0.0.1:4180` است)
+- ➕ راهی برای ساختن یک سفارش آزمایشی
+- 👀 راهی برای دیدن وضعیت همان سفارش
+
+اگر دو تای آخر را نداری، چند آدرس کوچک مخصوص تست بساز و آن‌ها را روی سایت اصلی نگذار.
+
+<a id="gateways"></a>
+
+## 🏦 کدام درگاه‌ها را بلد است؟
+
+| درگاه | اسمش در تنظیمات | ویژگی خاصش |
+| --- | --- | --- |
+| 🟡 زرین‌پال | `zarinpal-style` | |
+| 🔵 زیبال | `zibal-style` | شناسهٔ عددی |
+| 🏛️ سامان (سپ) | `sep-style` | شمارهٔ رسید |
+| 🔴 به‌پرداخت ملت | `behpardakht-style` | SOAP و settle |
+| 🟢 اسنپ‌پی | `snapppay-style` | قسطی، با settle |
+| 🟠 ترب‌پی | `torobpay-style` | قسطی، با settle |
+| 🟣 Stripe | `stripe-style` | وب‌هوک امضادار |
+| ⚪ درگاه عمومی | `generic` | برای هر کد دلخواه |
+
+**درگاهت اینجا نیست؟** مستنداتش را به Claude بده و بگو برای آزمایشگاه یک پروفایل بنویسد. پروفایل فقط یک فایل JSON است.
+
+🤓 **راستش را بخواهی:** این‌ها شبیه درگاه واقعی‌اند، نه خود آن. هر فایل در [`profiles`](profiles) می‌گوید کدام پاسخ‌هایش با منبع معتبر چک شده و کدام‌ها نشده. اسنپ‌پی، ترب‌پی، سامان و ملت فقط با یک پکیج متن‌باز PHP مقایسه شده‌اند، چون مستندات عمومی‌شان را پیدا نکردیم.
+
+![](docs/line.svg)
+
+## 🔧 برای برنامه‌نویس‌ها
+
+<details>
+<summary>📄 فایل تنظیمات چه شکلی است؟</summary>
+
+معمولاً ایجنت `pardakht-lab.json` را می‌سازد:
+
+<div dir="ltr">
 
 ```json
 {
@@ -46,48 +145,57 @@ Ask your agent to "test my payment code with Pardakht Lab". It writes a `pardakh
 }
 ```
 
-Your app's gateway address has to point to the lab, `http://127.0.0.1:4180` by default. If the address is hard-coded, you'll need to change that line yourself or let your agent do it. The lab only reports and never edits your code.
+</div>
 
-Use a test database. A full run creates several hundred orders.
+- `reconcile` کاری است که پرداخت‌های بلاتکلیف را دوباره چک می‌کند. اختیاری است، ولی بدون آن بعضی مرحله‌ها اجرا نمی‌شوند و گزارش این را می‌گوید.
+- درگاه وب‌هوک‌دار `gateway.webhookUrl` هم می‌خواهد. کلید امضا `whsec_pardakht_lab` است، مگر اینکه `gateway.webhookSecret` را عوض کنی.
+- به‌جای آدرس می‌شود دستور هم اجرا کرد، ولی فقط با `PARDAKHT_LAB_ALLOW_COMMANDS=1`. قبلش فایل را بخوان.
 
-## Scenarios
+</details>
 
-The lab combines five things that can vary:
+<details>
+<summary>🐳 برنامه‌ام داخل Docker است</summary>
 
-| | Values |
+پورت برنامه را باز کن. در Docker Desktop آدرس آزمایشگاه `host.docker.internal:4180` است. در لینوکس کانتینر را با `--network host` اجرا کن.
+
+</details>
+
+<details>
+<summary>🗺️ این ۵۹۰ مرحله از کجا آمدند؟</summary>
+
+۵۸۶ تا ترکیب این پنج چیز هستند و ۴ تا هم خرابی درگاه در شروع پرداخت. ترکیب‌هایی که در عمل پیش نمی‌آیند حذف شده‌اند. تعداد مرحله‌ها با درگاه عوض می‌شود.
+
+| | حالت‌ها |
 | --- | --- |
-| Payment | paid, failed, cancelled, expired, pending |
-| Callback | genuine, forged, repeated, five at once, contradictory, during reconciliation, after reconciliation, never sent, failure while the payer is still paying |
-| Payment id | correct, unknown, from another order, already used |
-| Amount | exact, 10% less, 10% more, ten times, one tenth |
-| Verify | normal, already verified, slow, dropped connection, HTTP 500, unreadable, temporary error |
+| پرداخت | موفق، ناموفق، لغوشده، منقضی، در انتظار |
+| callback | واقعی، جعلی، تکراری، پنج‌تا هم‌زمان، متناقض، هم‌زمان با تطبیق، بعد از تطبیق، نرسیده، شکست زودهنگام |
+| شناسه | درست، ناشناخته، مال سفارش دیگر، قبلاً استفاده‌شده |
+| مبلغ | دقیق، ۱۰٪ کمتر، ۱۰٪ بیشتر، ده برابر، یک‌دهم |
+| verify | عادی، قبلاً تأییدشده، کند، قطع اتصال، HTTP 500، ناخوانا، خطای موقت |
 
-Most combinations can't happen. The ones that can add up to 586, and four more cover a gateway that fails while a payment is starting. The report says how many ran and why any were skipped.
+</details>
 
-`reconcile` is optional. Without it, the lab skips the scenarios that depend on your reconciliation job and says so in the report.
+<details>
+<summary>✅ از کجا بدانم خود آزمایشگاه درست کار می‌کند؟</summary>
 
-## Gateways
+`npm test` را بزن. برای هر درگاه یک فروشگاه کوچک با کد پرداخت درست داریم که نباید هیچ خطایی بگیرد. نسخه‌هایی هم داریم که عمداً باگ دارند و آزمایشگاه باید همه را پیدا کند.
 
-The built-in gateway uses generic field names. If your code expects different ones, write a profile with only the parts that differ and put its path in `gateway.profile`. The file must be inside your project. Gateways that ship with the lab can be chosen by name, for example `"profile": "zarinpal-style"`.
+</details>
 
-[`profiles/zarinpal-style.json`](profiles/zarinpal-style.json) follows ZarinPal's v4 API. Three of its answers were checked against the sandbox. The rest are listed as `unconfirmed` in the file, so don't treat it as an exact copy.
+## 🚧 چه کارهایی نمی‌کند؟
 
-To add a gateway, see [CONTRIBUTING.md](CONTRIBUTING.md).
+گزارش تمیز یعنی سایتت از **این مرحله‌ها** سالم رد شده. ممکن است باگ دیگری داشته باشد که اینجا دنبالش نمی‌گردیم. پس‌دادن پول، اشتراک ماهانه و ارسال کالا هم جزو این بازی نیستند.
 
-## Limits
+![](docs/line.svg)
 
-A clean report covers these scenarios on a fake gateway. Your code can still have payment bugs the lab doesn't look for. Refunds, settlement and product delivery are out of scope.
+<div align="center">
 
-The lab only sends requests to `localhost` and `127.0.0.1`. If your app runs in Docker, publish its port. The lab listens on the host's `127.0.0.1`: Docker Desktop containers reach it at `host.docker.internal:4180`, and on Linux the container needs `--network host`.
+![](docs/coin.svg)
 
-`pardakht-lab.json` can run commands instead of HTTP requests, but only after you set `PARDAKHT_LAB_ALLOW_COMMANDS=1`. Read the file before you do.
+**هیولای تازه‌ای می‌شناسی؟** [به بازی اضافه‌اش کن](CONTRIBUTING.md) 💜
 
-## Development
+ساختهٔ تیم [رادیکال هاب](https://hub.radicaldevs.tech) · رایگان و متن‌باز با لایسنس MIT
 
-```bash
-npm test
-```
+</div>
 
-The tests run every scenario against a small shop that handles payments correctly, which must get no findings. They also run copies of that shop with one planted bug each, and the lab has to catch every one.
-
-Made by the team behind [Radical Hub](https://hub.radicaldevs.tech). MIT license.
+</div>

@@ -1,0 +1,252 @@
+{
+  "name": "snapppay-style",
+  "title": "SnappPay installments (OAuth token, verify, then settle)",
+  "checked": {
+    "date": "2026-12-23",
+    "against": "the shetabit/multipay driver (github.com/shetabit/multipay, 924597d), not the provider",
+    "confirmed": [],
+    "unconfirmed": [
+      "request.success",
+      "verify.success",
+      "verify.notPaid",
+      "verify.notFound",
+      "verify after a verify",
+      "settle",
+      "reverse",
+      "inquiry",
+      "callback"
+    ]
+  },
+  "amountUnit": "rial",
+  "amountFixed": true,
+  "extra": [
+    {
+      "path": "/api/online/v1/oauth/token",
+      "answer": {
+        "status": 200,
+        "body": {
+          "access_token": "pardakht-lab",
+          "token_type": "Bearer",
+          "expires_in": 3600
+        }
+      }
+    },
+    {
+      "path": "/api/online/offer/v1/eligible",
+      "answer": {
+        "status": 200,
+        "body": {
+          "successful": true,
+          "response": {
+            "eligible": true,
+            "title_message": "Pardakht Lab",
+            "description": ""
+          }
+        }
+      }
+    }
+  ],
+  "request": {
+    "path": "/api/online/payment/v1/token",
+    "fields": {
+      "amount": "amount",
+      "callbackUrl": "returnURL",
+      "orderId": "transactionId"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "successful": true,
+        "response": {
+          "paymentToken": "{{paymentId}}",
+          "paymentPageUrl": "{{payUrl}}"
+        }
+      }
+    }
+  },
+  "payPath": "/pay/{{paymentId}}",
+  "callback": {
+    "method": "POST",
+    "params": {
+      "transactionId": "{{orderId}}",
+      "state": "{{status}}",
+      "amount": "{{amount}}"
+    },
+    "status": {
+      "ok": "OK",
+      "failed": "FAILED"
+    }
+  },
+  "verify": {
+    "path": "/api/online/payment/v1/verify",
+    "fields": {
+      "paymentId": "paymentToken"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "successful": true,
+        "response": {
+          "transactionId": "{{orderId}}"
+        }
+      }
+    },
+    "alreadyVerified": null,
+    "notPaid": {
+      "status": 400,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1001,
+          "message": "Payment is not verifiable"
+        }
+      }
+    },
+    "notFound": {
+      "status": 404,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1002,
+          "message": "Payment not found"
+        }
+      }
+    },
+    "temporaryError": {
+      "status": 503,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1003,
+          "message": "Try again"
+        }
+      }
+    }
+  },
+  "settle": {
+    "path": "/api/online/payment/v1/settle",
+    "fields": {
+      "paymentId": "paymentToken"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "successful": true,
+        "response": {
+          "transactionId": "{{orderId}}"
+        }
+      }
+    },
+    "notVerified": {
+      "status": 400,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1004,
+          "message": "Payment is not verified"
+        }
+      }
+    },
+    "notPaid": {
+      "status": 400,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1001,
+          "message": "Payment is not paid"
+        }
+      }
+    },
+    "notFound": {
+      "status": 404,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1002,
+          "message": "Payment not found"
+        }
+      }
+    },
+    "temporaryError": {
+      "status": 503,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1003,
+          "message": "Try again"
+        }
+      }
+    }
+  },
+  "reverse": {
+    "path": "/api/online/payment/v1/revert",
+    "fields": {
+      "paymentId": "paymentToken"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "successful": true,
+        "response": {
+          "transactionId": "{{orderId}}"
+        }
+      }
+    },
+    "notPaid": {
+      "status": 400,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1001,
+          "message": "Payment is not paid"
+        }
+      }
+    },
+    "notFound": {
+      "status": 404,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1002,
+          "message": "Payment not found"
+        }
+      }
+    }
+  },
+  "words": {
+    "status": {
+      "pending": "PENDING",
+      "paid": "PENDING",
+      "verified": "VERIFY",
+      "settled": "SETTLE",
+      "default": "REVERT"
+    }
+  },
+  "inquiry": {
+    "path": "/api/online/payment/v1/status",
+    "fields": {
+      "paymentId": "paymentToken"
+    },
+    "onlyVerified": true,
+    "success": {
+      "status": 200,
+      "body": {
+        "successful": true,
+        "response": {
+          "transactionId": "{{orderId}}",
+          "status": "{{status}}"
+        }
+      }
+    },
+    "notFound": {
+      "status": 404,
+      "body": {
+        "successful": false,
+        "errorData": {
+          "errorCode": 1002,
+          "message": "Payment not found"
+        }
+      }
+    }
+  }
+}

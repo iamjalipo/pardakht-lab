@@ -1,0 +1,138 @@
+{
+  "name": "zibal-style",
+  "title": "Zibal (REST, numeric trackId)",
+  "checked": {
+    "date": "2026-12-23",
+    "against": "gateway.zibal.ir with its public test merchant (its verify and inquiry answered HTTP 500 for an unpaid payment that day), and the shetabit/multipay driver (github.com/shetabit/multipay, 924597d), not the provider",
+    "confirmed": [
+      "request.success",
+      "verify.notFound"
+    ],
+    "unconfirmed": [
+      "verify.success",
+      "verify.alreadyVerified",
+      "verify.notPaid",
+      "inquiry",
+      "callback"
+    ]
+  },
+  "amountUnit": "rial",
+  "idFormat": "number",
+  "request": {
+    "path": "/v1/request",
+    "fields": {
+      "amount": "amount",
+      "callbackUrl": "callbackUrl",
+      "orderId": "orderId"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "message": "success",
+        "result": 100,
+        "trackId": "{{paymentId}}"
+      }
+    }
+  },
+  "payPath": "/start/{{paymentId}}",
+  "callback": {
+    "method": "GET",
+    "params": {
+      "trackId": "{{paymentId}}",
+      "success": "{{status}}",
+      "status": "2",
+      "orderId": "{{orderId}}"
+    },
+    "failedParams": {
+      "status": "3"
+    },
+    "status": {
+      "ok": "1",
+      "failed": "0"
+    }
+  },
+  "verify": {
+    "path": "/v1/verify",
+    "fields": {
+      "paymentId": "trackId"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "message": "success",
+        "result": 100,
+        "status": 1,
+        "amount": "{{paidAmount}}",
+        "refNumber": "{{refId}}",
+        "orderId": "{{orderId}}"
+      }
+    },
+    "alreadyVerified": {
+      "status": 200,
+      "body": {
+        "message": "already verified",
+        "result": 201,
+        "status": 1,
+        "amount": "{{paidAmount}}",
+        "refNumber": "{{refId}}",
+        "orderId": "{{orderId}}"
+      }
+    },
+    "notPaid": {
+      "status": 200,
+      "body": {
+        "message": "not paid",
+        "result": 202,
+        "status": "{{status}}"
+      }
+    },
+    "notFound": {
+      "status": 200,
+      "body": {
+        "message": "trackId not found",
+        "result": 203
+      }
+    },
+    "temporaryError": {
+      "status": 500,
+      "body": {
+        "message": "internal error",
+        "status": false,
+        "result": -1
+      }
+    }
+  },
+  "words": {
+    "status": {
+      "pending": -1,
+      "paid": 2,
+      "verified": 1,
+      "cancelled": 3,
+      "failed": 5,
+      "default": -2
+    }
+  },
+  "inquiry": {
+    "path": "/v1/inquiry",
+    "fields": {
+      "paymentId": "trackId"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "message": "success",
+        "result": 100,
+        "status": "{{status}}",
+        "amount": "{{paidAmount}}",
+        "orderId": "{{orderId}}"
+      }
+    },
+    "notFound": {
+      "status": 200,
+      "body": {
+        "message": "trackId not found",
+        "result": 203
+      }
+    }
+  }
+}

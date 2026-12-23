@@ -1,0 +1,201 @@
+{
+  "name": "behpardakht-style",
+  "title": "Behpardakht Mellat (SOAP: verify, then settle)",
+  "checked": {
+    "date": "2026-12-23",
+    "against": "the shetabit/multipay driver (github.com/shetabit/multipay, 924597d), not the provider",
+    "confirmed": [],
+    "unconfirmed": [
+      "request.success",
+      "verify.success",
+      "verify.alreadyVerified",
+      "verify.notPaid",
+      "verify.notFound",
+      "verify.temporaryError",
+      "settle",
+      "reverse",
+      "inquiry",
+      "autoReverse",
+      "soap (the WSDL is written by the lab)"
+    ]
+  },
+  "amountUnit": "rial",
+  "amountFixed": true,
+  "autoReverse": true,
+  "referenceFormat": "number",
+  "soap": {
+    "path": "/pgwchannel/services/pgw",
+    "namespace": "http://interfaces.core.sw.bps.com/",
+    "operations": {
+      "bpPayRequest": [
+        "terminalId",
+        "userName",
+        "userPassword",
+        "orderId",
+        "amount",
+        "localDate",
+        "localTime",
+        "additionalData",
+        "callBackUrl",
+        "payerId"
+      ],
+      "bpVerifyRequest": [
+        "terminalId",
+        "userName",
+        "userPassword",
+        "orderId",
+        "saleOrderId",
+        "saleReferenceId"
+      ],
+      "bpSettleRequest": [
+        "terminalId",
+        "userName",
+        "userPassword",
+        "orderId",
+        "saleOrderId",
+        "saleReferenceId"
+      ],
+      "bpInquiryRequest": [
+        "terminalId",
+        "userName",
+        "userPassword",
+        "orderId",
+        "saleOrderId",
+        "saleReferenceId"
+      ],
+      "bpReversalRequest": [
+        "terminalId",
+        "userName",
+        "userPassword",
+        "orderId",
+        "saleOrderId",
+        "saleReferenceId"
+      ]
+    }
+  },
+  "request": {
+    "operation": "bpPayRequest",
+    "fields": {
+      "amount": "amount",
+      "callbackUrl": "callBackUrl",
+      "orderId": "orderId"
+    },
+    "success": {
+      "status": 200,
+      "body": "0,{{paymentId}}"
+    }
+  },
+  "payPath": "/pgwchannel/startpay.mellat",
+  "payField": "RefId",
+  "callback": {
+    "method": "POST",
+    "params": {
+      "RefId": "{{paymentId}}",
+      "ResCode": "{{status}}",
+      "SaleOrderId": "{{orderId}}",
+      "SaleReferenceId": "{{reference}}"
+    },
+    "status": {
+      "ok": "0",
+      "failed": "17"
+    }
+  },
+  "verify": {
+    "operation": "bpVerifyRequest",
+    "fields": {
+      "reference": "saleReferenceId",
+      "orderId": "saleOrderId"
+    },
+    "success": {
+      "status": 200,
+      "body": "0"
+    },
+    "alreadyVerified": {
+      "status": 200,
+      "body": "43"
+    },
+    "notPaid": {
+      "status": 200,
+      "body": "48"
+    },
+    "notFound": {
+      "status": 200,
+      "body": "42"
+    },
+    "temporaryError": {
+      "status": 200,
+      "body": "34"
+    }
+  },
+  "settle": {
+    "operation": "bpSettleRequest",
+    "fields": {
+      "reference": "saleReferenceId",
+      "orderId": "saleOrderId"
+    },
+    "success": {
+      "status": 200,
+      "body": "0"
+    },
+    "alreadySettled": {
+      "status": 200,
+      "body": "45"
+    },
+    "notVerified": {
+      "status": 200,
+      "body": "44"
+    },
+    "notPaid": {
+      "status": 200,
+      "body": "48"
+    },
+    "notFound": {
+      "status": 200,
+      "body": "42"
+    },
+    "temporaryError": {
+      "status": 200,
+      "body": "34"
+    }
+  },
+  "reverse": {
+    "operation": "bpReversalRequest",
+    "fields": {
+      "reference": "saleReferenceId",
+      "orderId": "saleOrderId"
+    },
+    "success": {
+      "status": 200,
+      "body": "0"
+    },
+    "notPaid": {
+      "status": 200,
+      "body": "48"
+    },
+    "notFound": {
+      "status": 200,
+      "body": "42"
+    }
+  },
+  "words": {
+    "inquiry": {
+      "paid": "0",
+      "default": "48"
+    }
+  },
+  "inquiry": {
+    "operation": "bpInquiryRequest",
+    "fields": {
+      "reference": "saleReferenceId",
+      "orderId": "saleOrderId"
+    },
+    "success": {
+      "status": 200,
+      "body": "{{inquiry}}"
+    },
+    "notFound": {
+      "status": 200,
+      "body": "42"
+    }
+  }
+}

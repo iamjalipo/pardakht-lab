@@ -1,6 +1,6 @@
 {
   "name": "pardakht-lab",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "MCP server that tests payment code against a fake gateway: paid must mean paid, rejected must mean rejected",
   "type": "module",
   "private": true,

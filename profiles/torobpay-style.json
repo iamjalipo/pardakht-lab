@@ -1,0 +1,20 @@
+{
+  "name": "torobpay-style",
+  "title": "TorobPay installments (same shape as SnappPay)",
+  "extends": "snapppay-style",
+  "checked": {
+    "date": "2026-12-23",
+    "against": "the shetabit/multipay driver (github.com/shetabit/multipay, 924597d), not the provider",
+    "confirmed": [],
+    "unconfirmed": [
+      "request.success",
+      "verify.success",
+      "verify.notPaid",
+      "verify.notFound",
+      "settle",
+      "reverse",
+      "inquiry",
+      "callback"
+    ]
+  }
+}

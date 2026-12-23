@@ -10,7 +10,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(source, { recursive: true });
 fs.cpSync(`${root}hub`, out, { recursive: true });
 // Links that work on GitHub have to be absolute, or point into the bundle, on the Hub.
-const readme = fs.readFileSync(`${root}README.md`, 'utf8')
+const readme = fs.readFileSync(`${root}README.en.md`, 'utf8')
   .replaceAll('](hub/media/', '](media/')
   .replace(/\]\((?!https?:|media\/|#)/g, '](https://github.com/iamjalipo/pardakht-lab/blob/main/');
 fs.writeFileSync(`${out}/README.md`, readme);

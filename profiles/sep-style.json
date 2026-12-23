@@ -1,0 +1,142 @@
+{
+  "name": "sep-style",
+  "title": "Saman Electronic Payment, SEP (REST; the app must compare the amount and refuse a used RefNum)",
+  "checked": {
+    "date": "2026-12-23",
+    "against": "the shetabit/multipay driver (github.com/shetabit/multipay, 924597d), not the provider",
+    "confirmed": [],
+    "unconfirmed": [
+      "request.success",
+      "verify.success",
+      "verify.alreadyVerified",
+      "verify.notPaid",
+      "verify.notFound",
+      "reverse",
+      "autoReverse"
+    ]
+  },
+  "amountUnit": "rial",
+  "autoReverse": true,
+  "request": {
+    "path": "/onlinepg/onlinepg",
+    "fields": {
+      "amount": "Amount",
+      "callbackUrl": "RedirectUrl",
+      "orderId": "ResNum"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "status": 1,
+        "token": "{{paymentId}}"
+      }
+    }
+  },
+  "payPath": "/OnlinePG/OnlinePG",
+  "payField": "Token",
+  "callback": {
+    "method": "POST",
+    "params": {
+      "State": "OK",
+      "Status": "{{status}}",
+      "Token": "{{paymentId}}",
+      "RefNum": "{{reference}}",
+      "ResNum": "{{orderId}}"
+    },
+    "failedParams": {
+      "State": "CanceledByUser"
+    },
+    "status": {
+      "ok": "2",
+      "failed": "1"
+    }
+  },
+  "verify": {
+    "path": "/verifyTxnRandomSessionkey/ipg/VerifyTransaction",
+    "fields": {
+      "reference": "RefNum"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "ResultCode": 0,
+        "ResultDescription": "OK",
+        "Success": true,
+        "TransactionDetail": {
+          "RefNum": "{{reference}}",
+          "RRN": "{{refId}}",
+          "StraceNo": "{{refId}}",
+          "MaskedPan": "502229******5995",
+          "TerminalNumber": 0,
+          "OrginalAmount": "{{paidAmount}}",
+          "AffectiveAmount": "{{paidAmount}}"
+        }
+      }
+    },
+    "alreadyVerified": {
+      "status": 200,
+      "body": {
+        "ResultCode": 2,
+        "ResultDescription": "Duplicate request",
+        "Success": true,
+        "TransactionDetail": {
+          "RefNum": "{{reference}}",
+          "RRN": "{{refId}}",
+          "StraceNo": "{{refId}}",
+          "MaskedPan": "502229******5995",
+          "TerminalNumber": 0,
+          "OrginalAmount": "{{paidAmount}}",
+          "AffectiveAmount": "{{paidAmount}}"
+        }
+      }
+    },
+    "notPaid": {
+      "status": 200,
+      "body": {
+        "ResultCode": 5,
+        "ResultDescription": "Reversed",
+        "Success": false
+      }
+    },
+    "notFound": {
+      "status": 200,
+      "body": {
+        "ResultCode": -2,
+        "ResultDescription": "Not found",
+        "Success": false
+      }
+    },
+    "temporaryError": null
+  },
+  "reverse": {
+    "path": "/verifyTxnRandomSessionkey/ipg/ReverseTransaction",
+    "fields": {
+      "reference": "RefNum"
+    },
+    "success": {
+      "status": 200,
+      "body": {
+        "ResultCode": 0,
+        "ResultDescription": "OK",
+        "Success": true
+      }
+    },
+    "notPaid": {
+      "status": 200,
+      "body": {
+        "ResultCode": 5,
+        "ResultDescription": "Reversed",
+        "Success": false
+      }
+    },
+    "notFound": {
+      "status": 200,
+      "body": {
+        "ResultCode": -2,
+        "ResultDescription": "Not found",
+        "Success": false
+      }
+    }
+  },
+  "inquiry": null
+}
