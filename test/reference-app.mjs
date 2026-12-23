@@ -37,8 +37,17 @@ export async function startApp({ bugs = [] } = {}) {
     const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     try {
       if (req.method === 'POST' && url.pathname === '/orders') {
-        const order = { id: next++, price: 120000, status: 'pending', applied: 0 };
+        let text = '';
+        for await (const chunk of req) text += chunk;
+        const { quantity = 1, price, discount = 0 } = text ? JSON.parse(text) : {};
+        if (!bug('anyQuantity') && !(Number.isInteger(quantity) && quantity > 0)) return send(400, {});
+        const each = bug('trustPrice') && price !== undefined ? price : bug('trustDiscount') ? 120000 * (1 - discount / 100) : 120000;
+        const order = { id: next++, price: each * quantity, status: 'pending', applied: 0 };
         orders.set(order.id, order);
+        if (bug('freeWhenZero') && order.price <= 0) {
+          order.status = 'paid';
+          return send(200, order);
+        }
         const amount = bug('rial') ? order.price * 10 : order.price;
         try {
           const answer = await ask('/request', { amount, callback_url: `http://127.0.0.1:${server.address().port}/callback?order=${order.id}` }, 5000);

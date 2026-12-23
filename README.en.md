@@ -85,6 +85,16 @@ Other gateways change the list. The lab adds failures during settle, receipts ta
 
 `reconcile` is optional. Without it, the lab skips the scenarios that depend on your reconciliation job and says so in the report.
 
+## Price changes in the browser
+
+A customer can edit the checkout request with the browser's developer tools. To test that, add your real checkout request as `tamper`, not a test route that takes a price by design:
+
+```json
+"tamper": { "method": "POST", "url": "/checkout", "json": { "product": 7, "quantity": 1 }, "fields": ["quantity"] }
+```
+
+The lab sets each of `fields` to 1, 0, -1 and 0.01, and adds `price`, `amount`, `total` and `discount` to the request. You get a critical finding if the gateway is asked for less money, or if the order is confirmed for free. Use a quantity of 1, and add `headers` if checkout needs a login.
+
 ## Gateway profiles
 
 Put a name from the table above, or the path of a JSON file inside your project, in `gateway.profile`. A profile only needs the parts that differ. To start from one that ships with the lab, name it in `extends`:
@@ -99,7 +109,7 @@ To add a gateway, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Limits
 
-A clean report covers these scenarios on a fake gateway. Your code can still have payment bugs the lab doesn't look for. Refunds, payouts, subscriptions and product delivery are out of scope. The lab accepts any login, and it doesn't check signatures or encryption that your app adds to its own requests.
+A clean report covers these scenarios on a fake gateway. Your code can still have payment bugs the lab doesn't look for. Refunds, payouts, subscriptions and product delivery are out of scope, and so are CSP headers and scripts injected into your pages (XSS). The lab accepts any login, and it doesn't check signatures or encryption that your app adds to its own requests.
 
 The lab only sends requests to `localhost` and `127.0.0.1`. If your app runs in Docker, publish its port. The lab listens on the host's `127.0.0.1`: Docker Desktop containers reach it at `host.docker.internal:4180`, and on Linux the container needs `--network host`.
 

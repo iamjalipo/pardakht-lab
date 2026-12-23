@@ -35,7 +35,7 @@ async function audit(bugs, { extra, select } = {}) {
   try {
     app.gateway = await lab.gateway.start(0);
     await lab.checkSetup();
-    await lab.start(selectScenarios(list, select)).done;
+    await lab.start(selectScenarios(lab.scenarios.list, select)).done;
     return { summary: summarize(lab), lab };
   } finally {
     await lab.stop();
@@ -91,6 +91,22 @@ test('catches Rial sent where Toman is expected', async () => {
   }
 });
 
+const CHECKOUT = { tamper: { json: { product: 7, quantity: 1 }, fields: ['quantity'] } };
+for (const [bugs, caught] of [
+  [[], []],
+  [['trustPrice'], ['tamper/added-price']],
+  [['trustDiscount'], ['tamper/added-discount']],
+  [['anyQuantity'], ['tamper/quantity/fraction', 'tamper/quantity/negative', 'tamper/quantity/zero']],
+  [['anyQuantity', 'freeWhenZero'], ['tamper/quantity/fraction', 'tamper/quantity/negative', 'tamper/quantity/zero']],
+]) {
+  test(`changing the price in the browser: ${bugs.join(' + ') || 'a correct shop refuses it'}`, async () => {
+    const { summary } = await audit(bugs, { extra: CHECKOUT, select: { filter: 'tamper/' } });
+    assert.deepEqual(summary.errors, []);
+    assert.equal(summary.ran, 8);
+    assert.deepEqual(summary.findings.flatMap((f) => [f.rule, ...f.scenarios.sort()]), caught.length ? ['price_tampered', ...caught] : []);
+  });
+}
+
 test('without a reconcile hook the affected scenarios are reported as not run', async () => {
   const { summary, lab } = await audit([], { extra: { reconcile: undefined } });
   const skipped = list.filter((s) => NEEDS_RECONCILE.includes(s.callback)).length;
@@ -110,6 +126,8 @@ test('scenario ids are unique and every rule has text in both languages', () => 
 test('explains configuration mistakes instead of reporting them as payment bugs', async () => {
   const bad = (extra) => () => normalizeConfig(appConfig('http://127.0.0.1:1', extra));
   assert.equal(normalizeConfig(appConfig('http://127.0.0.1:1', { gateway: { profile: 'zarinpal-style' } })).profile.name, 'zarinpal-style');
+  assert.throws(bad({ tamper: { json: { quantity: 1 }, fields: ['price'] } }), /"price" is not in the request/);
+  assert.throws(bad({ tamper: { fields: ['price'] } }), /checkout request/);
   assert.throws(bad({ gateway: { profile: 'nope' } }), /Unknown gateway profile.*zarinpal-style/);
   assert.throws(bad({ createOrder: { url: '/orders', amount: { path: 'price' }, amountUnit: 'usd' } }), /amountUnit/);
   assert.throws(bad({ createOrder: { url: '/orders', orderId: { match: '(' } } }), /orderId\.match/);

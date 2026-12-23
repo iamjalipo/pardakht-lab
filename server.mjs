@@ -41,6 +41,7 @@ ${json(EXAMPLE_CONFIG)}
   appliedCount (optional) returns how many times the payment took effect. Without it, double application is not checked.
 - reconcile (optional): runs the app's job that re-checks open payments. Include {{orderId}} so scenarios can run in parallel.
 - Any hook may use {"command": ["python", "manage.py", "..."]} instead of a URL. Commands only run when the user has set PARDAKHT_LAB_ALLOW_COMMANDS=1.
+- tamper (optional): checks whether a customer can lower the price in the browser. Copy the REAL checkout request, not a test route that takes a price by design: {"method": "POST", "url": "/checkout", "json": {"product": 7, "quantity": 1}, "fields": ["quantity"]}. fields lists what a customer could change; use a quantity of 1. The lab changes each one, and also adds price, amount, total and discount. The answer must match createOrder.orderId, and it needs the same "headers" if a login is required.
 - settleMs: wait before reading the status, for apps that confirm in the background. slowMs: delay of a slow gateway. parallel: scenarios at once (default 4).
 - gateway.profile: "generic", a gateway that ships with the lab (${bundledProfiles().join(', ')}), a path to a JSON file in the project, or an object. A profile only needs the parts that differ from the built-in gateway below, or from another one named in "extends".
 - gateway.webhookUrl: the app's webhook address, for gateways with signed webhooks (stripe-style). gateway.webhookSecret must equal the app's signing secret (default whsec_pardakht_lab).
