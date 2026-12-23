@@ -9,7 +9,7 @@ Issues and pull requests are welcome in English or Persian. Run `npm test` befor
 3. Compare the answers with the gateway's sandbox or official documentation.
 4. Fill in `checked`: the date, what you compared with, and which answers you confirmed. List the others under `unconfirmed`.
 
-`npm test` picks the file up and runs a payment through it. A profile with unconfirmed answers is fine as long as it says so.
+`npm test` picks the file up and runs a payment through it. Users can then choose it by name in `gateway.profile`. A profile with unconfirmed answers is fine as long as it says so.
 
 Don't include merchant ids, API keys, card numbers or answers copied from real payments.
 

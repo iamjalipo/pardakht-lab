@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // Pardakht Lab: an MCP server over stdio (newline-delimited JSON-RPC) with no dependencies.
+import fs from 'node:fs';
 import readline from 'node:readline';
-import { EXAMPLE_CONFIG, GENERIC_PROFILE, loadConfig } from './lib/config.mjs';
+import { EXAMPLE_CONFIG, GENERIC_PROFILE, bundledProfiles, loadConfig } from './lib/config.mjs';
 import { Lab } from './lib/runner.mjs';
 import { renderReport, summarize } from './lib/report.mjs';
 import { AXES, buildScenarios, selectScenarios } from './lib/scenarios.mjs';
 import { sleep } from './lib/util.mjs';
 
+const { version } = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const { list, excluded } = buildScenarios();
 let lab = null;
 
@@ -39,11 +42,11 @@ ${json(EXAMPLE_CONFIG)}
 - reconcile (optional): runs the app's job that re-checks open payments. Include {{orderId}} so scenarios can run in parallel.
 - Any hook may use {"command": ["python", "manage.py", "..."]} instead of a URL. Commands only run when the user has set PARDAKHT_LAB_ALLOW_COMMANDS=1.
 - settleMs: wait before reading the status, for apps that confirm in the background. slowMs: delay of a slow gateway. parallel: scenarios at once (default 4).
-- gateway.profile: "generic", a path to a JSON file, or an object with only the parts that differ from the built-in gateway:
+- gateway.profile: "generic", a gateway that ships with the lab (${bundledProfiles().join(', ')}), a path to a JSON file in the project, or an object with only the parts that differ from the built-in gateway:
 
 ${json(GENERIC_PROFILE)}
 
-In a profile, {{paymentId}} may also be part of a path. If verify.fields has no "amount", the gateway does not compare amounts and the app must.
+In a profile, {{paymentId}} may also be part of a path. callback.method can be "POST"; it sends a form, or JSON with "format": "json". If verify.fields has no "amount", the gateway does not compare amounts and the app must.
 
 The app's gateway address must point to the URL start_gateway returns. If it is hard-coded, show the user the line; this tool never edits code.
 Use a test database: the run creates several hundred orders. All URLs must be on this machine.`,
@@ -121,13 +124,26 @@ Use a test database: the run creates several hundred orders. All URLs must be on
   },
 };
 
+/** A misspelled option must not quietly run something else. */
+function checkArguments(input, args) {
+  for (const [name, value] of Object.entries(args)) {
+    const rule = Object.hasOwn(input, name) ? input[name] : null;
+    if (!rule) throw new Error(`Unknown option "${name}". Options: ${Object.keys(input).join(', ') || 'none'}`);
+    const type = { integer: Number.isInteger(value), string: typeof value === 'string', array: Array.isArray(value) && value.every((entry) => typeof entry === 'string') }[rule.type];
+    if (!type) throw new Error(`${name} must be ${rule.type === 'array' ? 'a list of strings' : `a ${rule.type}`}`);
+    if (rule.enum && !rule.enum.includes(value)) throw new Error(`${name} must be one of: ${rule.enum.join(', ')}`);
+    if (value < rule.minimum || value > rule.maximum) throw new Error(`${name} must be from ${rule.minimum} to ${rule.maximum}`);
+  }
+}
+
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
 
 async function handle(message) {
-  const { id, method, params = {} } = message;
+  const { id, method } = message;
+  const params = message.params ?? {};
   if (id === undefined || id === null) return;
   if (method === 'initialize') {
-    send({ id, result: { protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'pardakht-lab', version: '1.0.0' }, instructions: 'Checks that an app\'s payment verdict matches reality, using a local test gateway. Order: config_help, start_gateway, check_setup, run_scenarios. It only reports. Do not change payment code unless the user asks.' } });
+    send({ id, result: { protocolVersion: PROTOCOLS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOLS[0], capabilities: { tools: {} }, serverInfo: { name: 'pardakht-lab', version }, instructions: 'Checks that an app\'s payment verdict matches reality, using a local test gateway. Order: config_help, start_gateway, check_setup, run_scenarios. It only reports. Do not change payment code unless the user asks.' } });
   } else if (method === 'ping') {
     send({ id, result: {} });
   } else if (method === 'tools/list') {
@@ -136,7 +152,9 @@ async function handle(message) {
     const tool = Object.hasOwn(TOOLS, params.name) ? TOOLS[params.name] : null;
     if (!tool) return void send({ id, error: { code: -32602, message: `Unknown tool: ${params.name}` } });
     try {
-      send({ id, result: { content: [{ type: 'text', text: await tool.run(params.arguments || {}) }] } });
+      const args = params.arguments ?? {};
+      checkArguments(tool.input, args);
+      send({ id, result: { content: [{ type: 'text', text: await tool.run(args) }] } });
     } catch (error) {
       send({ id, result: { content: [{ type: 'text', text: error.message }], isError: true } });
     }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -9,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { normalizeConfig, loadConfig } from '../lib/config.mjs';
 import { RULES, renderReport, summarize } from '../lib/report.mjs';
 import { Lab } from '../lib/runner.mjs';
-import { buildScenarios, selectScenarios } from '../lib/scenarios.mjs';
+import { NEEDS_RECONCILE, buildScenarios, selectScenarios } from '../lib/scenarios.mjs';
 import { assertLocal, runHook } from '../lib/util.mjs';
 import { startApp } from './reference-app.mjs';
 
@@ -45,16 +46,16 @@ const rules = (summary) => [...new Set(summary.findings.map((f) => f.rule))].sor
 
 // Each test has its own app and gateway, so they can share the wait.
 describe('pardakht-lab', { concurrency: 6 }, () => {
-test('correct payment code gets no findings in any scenario, with either kind of gateway', async () => {
-  for (const extra of [{}, { gateway: { profile: ECHO } }]) {
+for (const [kind, extra] of [['compares amounts', {}], ['leaves amounts to the app', { gateway: { profile: ECHO } }]]) {
+  test(`correct payment code gets no findings when the gateway ${kind}`, async () => {
     const { summary } = await audit([], { extra });
     assert.deepEqual(summary.errors, []);
     assert.deepEqual(summary.findings, []);
     assert.equal(summary.ran, list.length);
     assert.equal(summary.clean, list.length);
     assert.equal(summary.amountCheck.ok, true);
-  }
-});
+  });
+}
 
 for (const [bug, expected, extra] of [
   ['trustCallback', ['unpaid_confirmed', 'confirmed_without_proof', 'paid_rejected']],
@@ -65,6 +66,8 @@ for (const [bug, expected, extra] of [
   ['trustNok', ['paid_rejected']],
   ['hasty', ['late_payment_rejected']],
   ['race', ['applied_wrong_count']],
+  ['reconcileTwice', ['applied_wrong_count']],
+  ['applyEarly', ['applied_without_paid']],
   ['noReconcile', ['paid_unresolved']],
   ['startCrash', ['start_error']],
 ]) {
@@ -90,7 +93,7 @@ test('catches Rial sent where Toman is expected', async () => {
 
 test('without a reconcile hook the affected scenarios are reported as not run', async () => {
   const { summary, lab } = await audit([], { extra: { reconcile: undefined } });
-  const skipped = list.filter((s) => ['late', 'missing'].includes(s.callback)).length;
+  const skipped = list.filter((s) => NEEDS_RECONCILE.includes(s.callback)).length;
   assert.equal(summary.notRun['no reconcile hook is configured'], skipped);
   assert.equal(summary.ran, list.length - skipped);
   assert.deepEqual(summary.findings, []);
@@ -102,6 +105,53 @@ test('scenario ids are unique and every rule has text in both languages', () => 
   assert.equal(new Set(list.map((s) => s.id)).size, list.length);
   for (const rule of Object.values(RULES)) for (const lang of ['en', 'fa']) assert.equal(rule[lang].length, 2);
   assert.ok(selectScenarios(list, { level: 'quick' }).length < list.length / 5);
+});
+
+test('explains configuration mistakes instead of reporting them as payment bugs', async () => {
+  const bad = (extra) => () => normalizeConfig(appConfig('http://127.0.0.1:1', extra));
+  assert.equal(normalizeConfig(appConfig('http://127.0.0.1:1', { gateway: { profile: 'zarinpal-style' } })).profile.name, 'zarinpal-style');
+  assert.throws(bad({ gateway: { profile: 'nope' } }), /Unknown gateway profile.*zarinpal-style/);
+  assert.throws(bad({ createOrder: { url: '/orders', amount: { path: 'price' }, amountUnit: 'usd' } }), /amountUnit/);
+  assert.throws(bad({ createOrder: { url: '/orders', orderId: { match: '(' } } }), /orderId\.match/);
+  await assert.rejects(runHook({ url: '/orders' }, {}, { name: 'createOrder' }), /not a valid URL/);
+
+  const app = await startApp();
+  const lab = new Lab(normalizeConfig(appConfig(app.url, { createOrder: { method: 'POST', url: '/orders', orderId: { path: 'id' }, amount: { path: 'status' } } })));
+  const other = new Lab(normalizeConfig(appConfig(app.url)));
+  try {
+    app.gateway = await lab.gateway.start(0);
+    await assert.rejects(lab.checkSetup(), /plain number/);
+    await assert.rejects(other.gateway.start(Number(new URL(app.gateway).port)), /already in use/);
+  } finally {
+    await lab.stop();
+    await app.stop();
+  }
+});
+
+test('order ids are encoded in URLs, and callbacks can be JSON', async () => {
+  const seen = [];
+  const server = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    seen.push([req.url, req.headers['content-type'], body]);
+    res.end('{}');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const { gateway } = new Lab(normalizeConfig(appConfig(baseUrl, { gateway: { profile: { callback: { method: 'POST', format: 'json' } } } })));
+  try {
+    await runHook({ url: '/orders/{{orderId}}' }, { orderId: 'A/1#2' }, { baseUrl, name: 'readStatus' });
+    await gateway.start(0);
+    const ask = await fetch(`${gateway.url}/request`, { method: 'POST', body: JSON.stringify({ amount: 5, callback_url: `${baseUrl}/hook` }) });
+    const { payment_id: id, pay_url: page } = await ask.json();
+    assert.match(await (await fetch(`${page}?choose=paid`)).text(), /HTTP 200/);
+    assert.equal(seen[0][0], '/orders/A%2F1%232');
+    assert.deepEqual(seen[1], ['/hook', 'application/json', JSON.stringify({ payment_id: id, status: 'OK' })]);
+  } finally {
+    await gateway.stop();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('refuses other hosts, paths outside the project, and commands that were not allowed', async () => {
@@ -117,7 +167,7 @@ test('works over MCP from start to report', async () => {
   const app = await startApp({ bugs: ['trustCallback'] });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pardakht-lab-'));
   fs.writeFileSync(path.join(dir, 'pardakht-lab.json'), JSON.stringify(appConfig(app.url)));
-  const child = spawn(process.execPath, [path.join(SOURCE, 'server.mjs')], { cwd: dir, stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, [path.join(SOURCE, 'server.mjs')], { env: { ...process.env, PARDAKHT_LAB_DIR: dir }, stdio: ['pipe', 'pipe', 'inherit'] });
   const waiting = new Map();
   readline.createInterface({ input: child.stdout }).on('line', (line) => {
     const message = JSON.parse(line);
@@ -131,7 +181,9 @@ test('works over MCP from start to report', async () => {
   });
   const tool = async (name, args) => (await call('tools/call', { name, arguments: args })).result;
   try {
-    assert.equal((await call('initialize', { protocolVersion: '2025-06-18' })).result.serverInfo.name, 'pardakht-lab');
+    assert.equal((await call('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-06-18');
+    assert.match((await tool('run_scenarios', { level: 'ful' })).content[0].text, /level must be one of/);
+    assert.match((await tool('get_report', { language: 'fa' })).content[0].text, /Unknown option/);
     const manifest = JSON.parse(fs.readFileSync(new URL('../hub/hub.json', import.meta.url), 'utf8'));
     const { tools } = (await call('tools/list')).result;
     assert.deepEqual(tools.map((t) => t.name), manifest.mcp.tools.map((t) => t.name));

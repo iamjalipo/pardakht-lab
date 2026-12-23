@@ -1,14 +1,32 @@
 {
   "name": "pardakht-lab",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP server that tests payment code against a fake gateway: paid must mean paid, rejected must mean rejected",
   "type": "module",
   "private": true,
   "license": "MIT",
-  "bin": { "pardakht-lab": "server.mjs" },
+  "homepage": "https://github.com/iamjalipo/pardakht-lab#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamjalipo/pardakht-lab.git"
+  },
+  "bugs": "https://github.com/iamjalipo/pardakht-lab/issues",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "payment",
+    "testing",
+    "payment-gateway",
+    "zarinpal"
+  ],
+  "bin": {
+    "pardakht-lab": "server.mjs"
+  },
   "scripts": {
     "test": "node --test test/lab.test.mjs test/profiles.test.mjs",
     "bundle": "node scripts/bundle.mjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

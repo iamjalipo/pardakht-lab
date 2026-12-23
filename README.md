@@ -10,15 +10,29 @@ You need Node.js 20 or newer. There are no packages to install, and you don't ne
 
 ![A report listing critical and medium findings for a checkout with a planted bug](hub/media/screenshot.png)
 
+## Works with any stack
+
+The lab only sees HTTP, so your app can be written in Django, Laravel, Express, Go, .NET or anything else. It needs three things from your app:
+
+- a gateway address you can change
+- a way to start a test order (a URL or a command)
+- a way to read that order's status (a URL or a command)
+
+If your project doesn't have the last two, add small test-only routes for them and keep those out of production.
+
+The gateway side is JSON over HTTP. Your app can send its requests as JSON or as a form, and callbacks can be GET, a form POST or a JSON POST. SOAP gateways and signed webhooks are not supported yet.
+
 ## Setup
 
-Clone this repository, then register the server in the project you want to test:
+Run this in the project you want to test:
 
 ```bash
-claude mcp add pardakht-lab -- node /path/to/pardakht-lab/server.mjs
+claude mcp add pardakht-lab -- npx -y github:iamjalipo/pardakht-lab
 ```
 
-Any other MCP client can start the same command over stdio.
+On Windows, if the server doesn't start, put `cmd /c` before `npx`. You can also clone [the repository](https://github.com/iamjalipo/pardakht-lab) and use `node /path/to/pardakht-lab/server.mjs` as the command.
+
+Any other MCP client can start the same command over stdio. If the client doesn't start it inside your project, set `PARDAKHT_LAB_DIR` to the project folder.
 
 Ask your agent to "test my payment code with Pardakht Lab". It writes a `pardakht-lab.json` that says how to create a test order and read its status:
 
@@ -43,18 +57,18 @@ The lab combines five things that can vary:
 | | Values |
 | --- | --- |
 | Payment | paid, failed, cancelled, expired, pending |
-| Callback | genuine, forged, repeated, five at once, contradictory, after reconciliation, never sent, failure while the payer is still paying |
+| Callback | genuine, forged, repeated, five at once, contradictory, during reconciliation, after reconciliation, never sent, failure while the payer is still paying |
 | Payment id | correct, unknown, from another order, already used |
 | Amount | exact, 10% less, 10% more, ten times, one tenth |
 | Verify | normal, already verified, slow, dropped connection, HTTP 500, unreadable, temporary error |
 
-Most combinations can't happen. The ones that can add up to 533, and four more cover a gateway that fails while a payment is starting. The report says how many ran and why any were skipped.
+Most combinations can't happen. The ones that can add up to 586, and four more cover a gateway that fails while a payment is starting. The report says how many ran and why any were skipped.
 
 `reconcile` is optional. Without it, the lab skips the scenarios that depend on your reconciliation job and says so in the report.
 
 ## Gateways
 
-The built-in gateway uses generic field names. If your code expects different ones, write a profile with only the parts that differ and put its path in `gateway.profile`. The file must be inside your project.
+The built-in gateway uses generic field names. If your code expects different ones, write a profile with only the parts that differ and put its path in `gateway.profile`. The file must be inside your project. Gateways that ship with the lab can be chosen by name, for example `"profile": "zarinpal-style"`.
 
 [`profiles/zarinpal-style.json`](profiles/zarinpal-style.json) follows ZarinPal's v4 API. Three of its answers were checked against the sandbox. The rest are listed as `unconfirmed` in the file, so don't treat it as an exact copy.
 
@@ -64,7 +78,7 @@ To add a gateway, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 A clean report covers these scenarios on a fake gateway. Your code can still have payment bugs the lab doesn't look for. Refunds, settlement and product delivery are out of scope.
 
-The lab only sends requests to `localhost` and `127.0.0.1`. If your app runs in Docker, publish its port and make sure the container can reach the lab on the host.
+The lab only sends requests to `localhost` and `127.0.0.1`. If your app runs in Docker, publish its port. The lab listens on the host's `127.0.0.1`: Docker Desktop containers reach it at `host.docker.internal:4180`, and on Linux the container needs `--network host`.
 
 `pardakht-lab.json` can run commands instead of HTTP requests, but only after you set `PARDAKHT_LAB_ALLOW_COMMANDS=1`. Read the file before you do.
 
@@ -74,6 +88,6 @@ The lab only sends requests to `localhost` and `127.0.0.1`. If your app runs in 
 npm test
 ```
 
-The tests run every scenario against a small shop that handles payments correctly, which must get no findings. They also run ten copies of that shop with one bug each, and the lab has to catch all ten.
+The tests run every scenario against a small shop that handles payments correctly, which must get no findings. They also run copies of that shop with one planted bug each, and the lab has to catch every one.
 
 Made by the team behind [Radical Hub](https://hub.radicaldevs.tech). MIT license.

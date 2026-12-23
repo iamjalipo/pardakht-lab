@@ -13,10 +13,11 @@ export async function startApp({ bugs = [] } = {}) {
     const res = await fetch(app.gateway + path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(timeout) });
     return res.json();
   };
-  const apply = (order) => { order.status = 'paid'; order.applied += 1; };
+  const apply = (order) => { order.status = 'paid'; order.applied = bug('applyEarly') ? 1 : order.applied + 1; };
 
   async function settle(order, paymentId) {
     if (order.status !== 'pending') return;
+    if (bug('applyEarly')) order.applied = 1;
     let answer;
     try {
       answer = await ask('/verify', { payment_id: paymentId, amount: order.price }, bug('failClosed') ? 800 : 5000);
@@ -53,6 +54,7 @@ export async function startApp({ bugs = [] } = {}) {
       if (byPath) {
         const order = orders.get(Number(byPath[1]));
         if (byPath[2] && !bug('noReconcile')) await settle(order, order.paymentId);
+        if (byPath[2] && bug('reconcileTwice') && order.status === 'paid') order.applied += 1;
         return send(200, order);
       }
       if (url.pathname === '/callback') {

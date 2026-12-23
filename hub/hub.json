@@ -2,7 +2,7 @@
   "$schema": "https://hub.radicaldevs.tech/schema/v2/hub.schema.json",
   "schemaVersion": 2,
   "slug": "pardakht-lab",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "mcp",
   "platforms": ["desktop"],
   "title": {
@@ -26,6 +26,12 @@
       {
         "name": "PARDAKHT_LAB_ALLOW_COMMANDS",
         "description": "Set to 1 to let pardakht-lab.json run commands instead of HTTP requests. Off by default.",
+        "required": false,
+        "secret": false
+      },
+      {
+        "name": "PARDAKHT_LAB_DIR",
+        "description": "Project folder that holds pardakht-lab.json. Only needed when the client does not start the server inside the project.",
         "required": false,
         "secret": false
       }
